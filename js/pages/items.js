@@ -1,164 +1,249 @@
-// Items screen: add, edit, deactivate, and search items.
-// Form field ids match the markup below (fixes the "missing id" problem).
-function renderItems() {
-  const root = document.getElementById("pageRoot");
-  root.innerHTML = `
-    <section class="card form-panel" aria-labelledby="itemFormTitle">
-      <h2 id="itemFormTitle">Add item</h2>
-      <p class="hint">Reorder level is the stock count that triggers a low-stock alert.</p>
-      <form id="itemForm" novalidate>
-        <div class="form-grid">
-          ${field("itemSku", "SKU", "text")}
-          ${field("itemName", "Name", "text")}
-          ${field("itemCategory", "Category", "text")}
-          ${field("itemUnit", "Unit of measure", "text", "e.g. pcs, kg, box")}
-          ${field("itemCost", "Unit cost (PKR)", "number")}
-          ${field("itemPrice", "Selling price (PKR)", "number")}
-          ${field("itemReorder", "Reorder level", "number")}
-        </div>
-        <div class="actions">
-          <button type="submit" class="btn btn-primary" id="itemSave">Save item</button>
-          <button type="button" class="btn btn-ghost" id="itemCancel" hidden>Cancel edit</button>
-        </div>
-      </form>
-    </section>
+// Items page: add, edit, search and deactivate items.
+// Fixes: form fields now have ids that match the save logic, and save
+// validates input and shows clear success or error messages.
+(function () {
+  var editingId = null;
 
-    <section class="card" aria-labelledby="itemListTitle">
-      <div class="toolbar">
-        <h2 id="itemListTitle">Items</h2>
-        <input type="search" id="itemSearch" placeholder="Search by SKU, name or category" aria-label="Search items">
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>SKU</th><th>Name</th><th>Category</th><th>Reorder</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
-          <tbody id="itemRows"></tbody>
-        </table>
-      </div>
-    </section>`;
-
-  document.getElementById("itemForm").addEventListener("submit", save);
-  document.getElementById("itemCancel").addEventListener("click", () => {
-    document.getElementById("itemForm").reset();
-    document.getElementById("itemForm").dataset.editId = "";
-    document.getElementById("itemFormTitle").textContent = "Add item";
-    document.getElementById("itemSave").textContent = "Save item";
-    document.getElementById("itemCancel").hidden = true;
-  });
-  document.getElementById("itemSearch").addEventListener("input", drawRows);
-  drawRows();
-}
-
-// Build a labelled input with an error slot linked by aria-describedby.
-function field(id, label, type, placeholder = "") {
-  return `
-    <div class="field">
-      <label for="${id}">${label}</label>
-      <input id="${id}" type="${type}" placeholder="${placeholder}" ${type === "number" ? 'min="0" step="any"' : ""}>
-      <p class="error" id="${id}Err" aria-live="polite"></p>
-    </div>`;
-}
-
-// Draw the items table, filtered by the search box.
-function drawRows() {
-  const q = document.getElementById("itemSearch").value.trim().toLowerCase();
-  const rows = load().items.filter((i) =>
-    !q || [i.sku, i.name, i.category].some((v) => (v || "").toLowerCase().includes(q))
-  );
-  const tbody = document.getElementById("itemRows");
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">No items found. Add your first item above.</td></tr>`;
-    return;
+  function field(id, label, type, extra) {
+    extra = extra || '';
+    return (
+      '<div class="field">' +
+        '<label for="' + id + '">' + label + '</label>' +
+        '<input id="' + id + '" type="' + (type || 'text') + '" ' + extra + '>' +
+        '<small class="error" id="' + id + 'Err" aria-live="polite"></small>' +
+      '</div>'
+    );
   }
-  tbody.innerHTML = rows.map((i) => `
-    <tr>
-      <td>${esc(i.sku)}</td>
-      <td>${esc(i.name)}</td>
-      <td>${esc(i.category || "")}</td>
-      <td>${i.reorder ?? 0}</td>
-      <td><span class="pill ${i.active === false ? "pill-off" : "pill-on"}">${i.active === false ? "Inactive" : "Active"}</span></td>
-      <td class="row-actions">
-        <button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button>
-        ${i.active === false ? "" : `<button class="btn btn-danger btn-sm" data-del="${i.id}">Deactivate</button>`}
-      </td>
-    </tr>`).join("");
 
-  tbody.querySelectorAll("[data-edit]").forEach((b) =>
-    b.addEventListener("click", () => startEdit(b.dataset.edit)));
-  tbody.querySelectorAll("[data-del]").forEach((b) =>
-    b.addEventListener("click", () => deactivate(b.dataset.del)));
-}
+  function renderItems() {
+    var root = document.getElementById('pageRoot');
+    if (!root) return;
+    root.innerHTML =
+      '<div class="card">' +
+        '<h2 id="itemFormTitle">Add item</h2>' +
+        '<form id="itemForm" class="form-grid" novalidate>' +
+          field('itemSku', 'SKU *', 'text', 'maxlength="40" required') +
+          field('itemName', 'Name *', 'text', 'maxlength="120" required') +
+          field('itemCategory', 'Category', 'text', 'maxlength="60"') +
+          field('itemUnit', 'Unit of measure', 'text', 'maxlength="20" placeholder="pcs, kg, box"') +
+          field('itemCost', 'Unit cost', 'number', 'min="0" step="0.01"') +
+          field('itemPrice', 'Selling price', 'number', 'min="0" step="0.01"') +
+          field('itemReorder', 'Reorder level', 'number', 'min="0" step="1"') +
+          '<div class="field field-wide">' +
+            '<label for="itemDesc">Description</label>' +
+            '<textarea id="itemDesc" rows="2" maxlength="300"></textarea>' +
+          '</div>' +
+        '</form>' +
+        '<p class="hint">Fields marked * are required. Items used in stock movements are deactivated, not deleted.</p>' +
+        '<div class="actions">' +
+          '<button class="btn btn-primary" id="itemSave" type="button">Save item</button>' +
+          '<button class="btn btn-ghost" id="itemCancel" type="button" hidden>Cancel edit</button>' +
+        '</div>' +
+        '<p id="itemResult" class="result" role="status" aria-live="polite"></p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="toolbar">' +
+          '<label class="sr-only" for="itemSearch">Search items</label>' +
+          '<input id="itemSearch" type="search" placeholder="Search by SKU or name">' +
+        '</div>' +
+        '<div class="table-wrap"><table>' +
+          '<thead><tr><th>SKU</th><th>Name</th><th>Category</th><th>Cost</th><th>Price</th><th>Reorder</th><th>Status</th><th></th></tr></thead>' +
+          '<tbody id="itemRows"></tbody>' +
+        '</table></div>' +
+      '</div>';
 
-// Load a record into the form for editing.
-function startEdit(id) {
-  const item = load().items.find((i) => i.id === id);
-  if (!item) return;
-  document.getElementById("itemSku").value = item.sku || "";
-  document.getElementById("itemName").value = item.name || "";
-  document.getElementById("itemCategory").value = item.category || "";
-  document.getElementById("itemUnit").value = item.unit || "";
-  document.getElementById("itemCost").value = item.cost ?? "";
-  document.getElementById("itemPrice").value = item.price ?? "";
-  document.getElementById("itemReorder").value = item.reorder ?? "";
-  document.getElementById("itemForm").dataset.editId = id;
-  document.getElementById("itemFormTitle").textContent = "Edit item";
-  document.getElementById("itemSave").textContent = "Update item";
-  document.getElementById("itemCancel").hidden = false;
-  document.getElementById("itemSku").focus();
-}
-
-// Validate and save a new or edited item.
-function save(e) {
-  e.preventDefault();
-  const data = {
-    sku: document.getElementById("itemSku").value.trim(),
-    name: document.getElementById("itemName").value.trim(),
-    category: document.getElementById("itemCategory").value.trim(),
-    unit: document.getElementById("itemUnit").value.trim(),
-    cost: Number(document.getElementById("itemCost").value || 0),
-    price: Number(document.getElementById("itemPrice").value || 0),
-    reorder: Number(document.getElementById("itemReorder").value || 0)
-  };
-  const ok = [
-    chk("itemSku", data.sku.length >= 1, "Enter a SKU."),
-    chk("itemName", data.name.length >= 2, "Enter an item name."),
-    chk("itemCost", data.cost >= 0, "Cost cannot be negative."),
-    chk("itemPrice", data.price >= 0, "Price cannot be negative."),
-    chk("itemReorder", data.reorder >= 0, "Reorder level cannot be negative.")
-  ].every(Boolean);
-  if (!ok) return;
-
-  const editId = e.target.dataset.editId;
-  if (editId) {
-    update("items", editId, { ...data, active: true });
-    toast("Item updated.");
-  } else {
-    add("items", { ...data, active: true });
-    toast("Item added.");
+    document.getElementById('itemSave').addEventListener('click', save);
+    document.getElementById('itemCancel').addEventListener('click', cancelEdit);
+    document.getElementById('itemSearch').addEventListener('input', drawRows);
+    drawRows();
   }
-  render();
-}
 
-// Show or clear a field error. Returns true when the field is valid.
-function chk(id, valid, msg) {
-  const input = document.getElementById(id);
-  const err = document.getElementById(id + "Err");
-  err.textContent = valid ? "" : msg;
-  input.setAttribute("aria-invalid", valid ? "false" : "true");
-  return valid;
-}
-
-// Soft delete: mark inactive after the user confirms.
-function deactivate(id) {
-  const item = load().items.find((i) => i.id === id);
-  if (!item) return;
-  confirmBox({
-    title: "Deactivate item?",
-    text: `"${item.name}" will be hidden from new stock movements. Past history is kept.`,
-    okText: "Deactivate",
-    onOk: () => {
-      deactivate("items", id);
-      toast("Item deactivated.");
-      drawRows();
+  function setFieldError(id, msg) {
+    var input = document.getElementById(id);
+    var err = document.getElementById(id + 'Err');
+    if (err) err.textContent = msg || '';
+    if (input) {
+      if (msg) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
     }
-  });
-}
+  }
+
+  function setResult(msg, ok) {
+    var r = document.getElementById('itemResult');
+    if (!r) return;
+    r.textContent = msg || '';
+    r.className = 'result' + (msg ? (ok ? ' ok' : ' bad') : '');
+  }
+
+  // Validates the form. Returns the cleaned item object, or null if invalid.
+  function chk() {
+    var sku = document.getElementById('itemSku').value.trim();
+    var name = document.getElementById('itemName').value.trim();
+    var cost = document.getElementById('itemCost').value;
+    var price = document.getElementById('itemPrice').value;
+    var reorder = document.getElementById('itemReorder').value;
+    var ok = true;
+
+    setFieldError('itemSku', '');
+    setFieldError('itemName', '');
+    setFieldError('itemCost', '');
+    setFieldError('itemPrice', '');
+    setFieldError('itemReorder', '');
+
+    if (!sku) { setFieldError('itemSku', 'SKU is required.'); ok = false; }
+    if (!name) { setFieldError('itemName', 'Name is required.'); ok = false; }
+    if (cost !== '' && (isNaN(Number(cost)) || Number(cost) < 0)) {
+      setFieldError('itemCost', 'Enter a number of 0 or more.'); ok = false;
+    }
+    if (price !== '' && (isNaN(Number(price)) || Number(price) < 0)) {
+      setFieldError('itemPrice', 'Enter a number of 0 or more.'); ok = false;
+    }
+    if (reorder !== '' && (isNaN(Number(reorder)) || Number(reorder) < 0)) {
+      setFieldError('itemReorder', 'Enter a number of 0 or more.'); ok = false;
+    }
+
+    if (!ok) return null;
+
+    return {
+      sku: sku,
+      name: name,
+      category: document.getElementById('itemCategory').value.trim(),
+      unit: document.getElementById('itemUnit').value.trim(),
+      cost: cost === '' ? 0 : Number(cost),
+      price: price === '' ? 0 : Number(price),
+      reorder: reorder === '' ? 0 : Number(reorder),
+      description: document.getElementById('itemDesc').value.trim(),
+      active: true
+    };
+  }
+
+  function clearForm() {
+    ['itemSku', 'itemName', 'itemCategory', 'itemUnit', 'itemCost',
+     'itemPrice', 'itemReorder', 'itemDesc'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+      setFieldError(id, '');
+    });
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    clearForm();
+    document.getElementById('itemFormTitle').textContent = 'Add item';
+    document.getElementById('itemSave').textContent = 'Save item';
+    document.getElementById('itemCancel').hidden = true;
+    setResult('', true);
+  }
+
+  function startEdit(id) {
+    var item = store.load('items').find(function (x) { return x.id === id; });
+    if (!item) return;
+    editingId = id;
+    document.getElementById('itemSku').value = item.sku || '';
+    document.getElementById('itemName').value = item.name || '';
+    document.getElementById('itemCategory').value = item.category || '';
+    document.getElementById('itemUnit').value = item.unit || '';
+    document.getElementById('itemCost').value = item.cost != null ? item.cost : '';
+    document.getElementById('itemPrice').value = item.price != null ? item.price : '';
+    document.getElementById('itemReorder').value = item.reorder != null ? item.reorder : '';
+    document.getElementById('itemDesc').value = item.description || '';
+    document.getElementById('itemFormTitle').textContent = 'Edit item';
+    document.getElementById('itemSave').textContent = 'Update item';
+    document.getElementById('itemCancel').hidden = false;
+    document.getElementById('itemSku').focus();
+  }
+
+  function save() {
+    var btn = document.getElementById('itemSave');
+    var data = chk();
+    if (!data) {
+      setResult('Please fix the highlighted fields.', false);
+      return;
+    }
+
+    // Prevent duplicate SKUs among active items.
+    var dup = store.load('items').find(function (x) {
+      return x.active !== false && x.sku.toLowerCase() === data.sku.toLowerCase() && x.id !== editingId;
+    });
+    if (dup) {
+      setFieldError('itemSku', 'This SKU already exists.');
+      setResult('SKU must be unique.', false);
+      return;
+    }
+
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      if (editingId) {
+        store.update('items', editingId, data);
+        ui.toast('Item updated.');
+        setResult('Item updated successfully.', true);
+      } else {
+        store.add('items', data);
+        ui.toast('Item saved.');
+        setResult('Item saved successfully.', true);
+      }
+      cancelEdit();
+      setResult('Item saved successfully.', true);
+      drawRows();
+      if (window.app && typeof app.render === 'function') app.render();
+    } catch (e) {
+      setResult('Could not save the item. Please try again.', false);
+    } finally {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    }
+  }
+
+  function deactivate(id) {
+    ui.confirmBox('Deactivate this item? It will stay in history but be hidden from new movements.', function () {
+      store.update('items', id, { active: false });
+      ui.toast('Item deactivated.');
+      drawRows();
+    });
+  }
+
+  function drawRows() {
+    var body = document.getElementById('itemRows');
+    if (!body) return;
+    var q = (document.getElementById('itemSearch').value || '').toLowerCase().trim();
+    var items = store.load('items').filter(function (x) {
+      return !q || x.sku.toLowerCase().indexOf(q) > -1 || x.name.toLowerCase().indexOf(q) > -1;
+    });
+
+    if (!items.length) {
+      body.innerHTML = '<tr><td colspan="8" class="empty">No items yet. Add your first item above.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = items.map(function (x) {
+      var status = x.active === false
+        ? '<span class="pill">Inactive</span>'
+        : '<span class="pill">Active</span>';
+      return '<tr>' +
+        '<td>' + ui.esc(x.sku) + '</td>' +
+        '<td>' + ui.esc(x.name) + '</td>' +
+        '<td>' + ui.esc(x.category || '') + '</td>' +
+        '<td>' + Number(x.cost || 0).toFixed(2) + '</td>' +
+        '<td>' + Number(x.price || 0).toFixed(2) + '</td>' +
+        '<td>' + Number(x.reorder || 0) + '</td>' +
+        '<td>' + status + '</td>' +
+        '<td class="row-actions">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-edit="' + x.id + '">Edit</button> ' +
+          (x.active === false ? '' :
+            '<button class="btn btn-danger btn-sm" type="button" data-del="' + x.id + '">Deactivate</button>') +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    body.querySelectorAll('[data-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { startEdit(b.getAttribute('data-edit')); });
+    });
+    body.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function () { deactivate(b.getAttribute('data-del')); });
+    });
+  }
+
+  window.renderItems = renderItems;
+  window.itemsPage = { renderItems: renderItems, field: field, drawRows: drawRows, startEdit: startEdit, save: save, chk: chk, deactivate: deactivate };
+})();
