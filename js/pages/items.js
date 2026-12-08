@@ -1,108 +1,164 @@
-var ItemsPage = (function () {
-  var editingId = null;
+// Items screen: add, edit, deactivate, and search items.
+// Form field ids match the markup below (fixes the "missing id" problem).
+function renderItems() {
+  const root = document.getElementById("pageRoot");
+  root.innerHTML = `
+    <section class="card form-panel" aria-labelledby="itemFormTitle">
+      <h2 id="itemFormTitle">Add item</h2>
+      <p class="hint">Reorder level is the stock count that triggers a low-stock alert.</p>
+      <form id="itemForm" novalidate>
+        <div class="form-grid">
+          ${field("itemSku", "SKU", "text")}
+          ${field("itemName", "Name", "text")}
+          ${field("itemCategory", "Category", "text")}
+          ${field("itemUnit", "Unit of measure", "text", "e.g. pcs, kg, box")}
+          ${field("itemCost", "Unit cost (PKR)", "number")}
+          ${field("itemPrice", "Selling price (PKR)", "number")}
+          ${field("itemReorder", "Reorder level", "number")}
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="itemSave">Save item</button>
+          <button type="button" class="btn btn-ghost" id="itemCancel" hidden>Cancel edit</button>
+        </div>
+      </form>
+    </section>
 
-  function render(root, user) {
-    editingId = null;
-    root.innerHTML =
-      '<h1>Items</h1>' +
-      '<p class="hint">Items with movements are deactivated instead of deleted, so history is kept.</p>' +
-      '<div class="form-panel"><h2 id="itemFormTitle">Add item</h2>' +
-        '<form id="itemForm" novalidate><div class="form-grid">' +
-          field('itemSku', 'SKU *', 'text') +
-          field('itemName', 'Name *', 'text') +
-          field('itemCategory', 'Category', 'text') +
-          field('itemUnit', 'Unit (e.g. pcs, kg) *', 'text') +
-          field('itemCost', 'Unit cost *', 'number') +
-          field('itemPrice', 'Selling price', 'number') +
-          field('itemReorder', 'Reorder level *', 'number') +
-        '</div><div class="actions">' +
-          '<button type="button" class="btn btn-ghost" id="itemCancel" hidden>Cancel</button>' +
-          '<button type="submit" class="btn btn-primary" id="itemSave">Add item</button>' +
-        '</div></form></div>' +
-      '<div class="toolbar"><input type="search" id="itemSearch" placeholder="Search items" aria-label="Search items"></div>' +
-      '<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Name</th><th>Category</th><th>Unit cost</th><th>Reorder</th><th>Status</th><th>Actions</th></tr></thead><tbody id="itemRows"></tbody></table></div>';
+    <section class="card" aria-labelledby="itemListTitle">
+      <div class="toolbar">
+        <h2 id="itemListTitle">Items</h2>
+        <input type="search" id="itemSearch" placeholder="Search by SKU, name or category" aria-label="Search items">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>SKU</th><th>Name</th><th>Category</th><th>Reorder</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="itemRows"></tbody>
+        </table>
+      </div>
+    </section>`;
 
-    document.getElementById('itemForm').addEventListener('submit', function (e) { e.preventDefault(); save(user); });
-    document.getElementById('itemCancel').addEventListener('click', function () { render(root, user); });
-    document.getElementById('itemSearch').addEventListener('input', function () { drawRows(user, this.value); });
-    drawRows(user, '');
+  document.getElementById("itemForm").addEventListener("submit", save);
+  document.getElementById("itemCancel").addEventListener("click", () => {
+    document.getElementById("itemForm").reset();
+    document.getElementById("itemForm").dataset.editId = "";
+    document.getElementById("itemFormTitle").textContent = "Add item";
+    document.getElementById("itemSave").textContent = "Save item";
+    document.getElementById("itemCancel").hidden = true;
+  });
+  document.getElementById("itemSearch").addEventListener("input", drawRows);
+  drawRows();
+}
+
+// Build a labelled input with an error slot linked by aria-describedby.
+function field(id, label, type, placeholder = "") {
+  return `
+    <div class="field">
+      <label for="${id}">${label}</label>
+      <input id="${id}" type="${type}" placeholder="${placeholder}" ${type === "number" ? 'min="0" step="any"' : ""}>
+      <p class="error" id="${id}Err" aria-live="polite"></p>
+    </div>`;
+}
+
+// Draw the items table, filtered by the search box.
+function drawRows() {
+  const q = document.getElementById("itemSearch").value.trim().toLowerCase();
+  const rows = load().items.filter((i) =>
+    !q || [i.sku, i.name, i.category].some((v) => (v || "").toLowerCase().includes(q))
+  );
+  const tbody = document.getElementById("itemRows");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">No items found. Add your first item above.</td></tr>`;
+    return;
   }
+  tbody.innerHTML = rows.map((i) => `
+    <tr>
+      <td>${esc(i.sku)}</td>
+      <td>${esc(i.name)}</td>
+      <td>${esc(i.category || "")}</td>
+      <td>${i.reorder ?? 0}</td>
+      <td><span class="pill ${i.active === false ? "pill-off" : "pill-on"}">${i.active === false ? "Inactive" : "Active"}</span></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button>
+        ${i.active === false ? "" : `<button class="btn btn-danger btn-sm" data-del="${i.id}">Deactivate</button>`}
+      </td>
+    </tr>`).join("");
 
-  function field(id, label, type) {
-    return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + type + '"><p class="error" id="' + id + 'Err" role="alert"></p></div>';
+  tbody.querySelectorAll("[data-edit]").forEach((b) =>
+    b.addEventListener("click", () => startEdit(b.dataset.edit)));
+  tbody.querySelectorAll("[data-del]").forEach((b) =>
+    b.addEventListener("click", () => deactivate(b.dataset.del)));
+}
+
+// Load a record into the form for editing.
+function startEdit(id) {
+  const item = load().items.find((i) => i.id === id);
+  if (!item) return;
+  document.getElementById("itemSku").value = item.sku || "";
+  document.getElementById("itemName").value = item.name || "";
+  document.getElementById("itemCategory").value = item.category || "";
+  document.getElementById("itemUnit").value = item.unit || "";
+  document.getElementById("itemCost").value = item.cost ?? "";
+  document.getElementById("itemPrice").value = item.price ?? "";
+  document.getElementById("itemReorder").value = item.reorder ?? "";
+  document.getElementById("itemForm").dataset.editId = id;
+  document.getElementById("itemFormTitle").textContent = "Edit item";
+  document.getElementById("itemSave").textContent = "Update item";
+  document.getElementById("itemCancel").hidden = false;
+  document.getElementById("itemSku").focus();
+}
+
+// Validate and save a new or edited item.
+function save(e) {
+  e.preventDefault();
+  const data = {
+    sku: document.getElementById("itemSku").value.trim(),
+    name: document.getElementById("itemName").value.trim(),
+    category: document.getElementById("itemCategory").value.trim(),
+    unit: document.getElementById("itemUnit").value.trim(),
+    cost: Number(document.getElementById("itemCost").value || 0),
+    price: Number(document.getElementById("itemPrice").value || 0),
+    reorder: Number(document.getElementById("itemReorder").value || 0)
+  };
+  const ok = [
+    chk("itemSku", data.sku.length >= 1, "Enter a SKU."),
+    chk("itemName", data.name.length >= 2, "Enter an item name."),
+    chk("itemCost", data.cost >= 0, "Cost cannot be negative."),
+    chk("itemPrice", data.price >= 0, "Price cannot be negative."),
+    chk("itemReorder", data.reorder >= 0, "Reorder level cannot be negative.")
+  ].every(Boolean);
+  if (!ok) return;
+
+  const editId = e.target.dataset.editId;
+  if (editId) {
+    update("items", editId, { ...data, active: true });
+    toast("Item updated.");
+  } else {
+    add("items", { ...data, active: true });
+    toast("Item added.");
   }
+  render();
+}
 
-  function drawRows(user, q) {
-    var tbody = document.getElementById('itemRows');
-    var list = Store.list('items', user.tenantId).filter(function (i) {
-      var s = (q || '').toLowerCase();
-      return !s || i.sku.toLowerCase().indexOf(s) !== -1 || i.name.toLowerCase().indexOf(s) !== -1;
-    });
-    if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No items yet. Add your first item above.</td></tr>'; return; }
-    tbody.innerHTML = list.map(function (i) {
-      return '<tr><td>' + UI.esc(i.sku) + '</td><td>' + UI.esc(i.name) + '</td><td>' + UI.esc(i.category) + '</td><td>PKR ' + UI.esc(i.unitCost) + '</td><td>' + UI.esc(i.reorderLevel) + '</td>' +
-        '<td><span class="pill ' + (i.active ? '' : 'inactive') + '">' + (i.active ? 'Active' : 'Inactive') + '</span></td>' +
-        '<td><div class="row-actions"><button class="btn btn-ghost btn-sm" data-edit="' + i.id + '">Edit</button>' +
-        (i.active ? '<button class="btn btn-danger btn-sm" data-deact="' + i.id + '">Deactivate</button>' : '') + '</div></td></tr>';
-    }).join('');
-    tbody.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { startEdit(user, b.getAttribute('data-edit')); }; });
-    tbody.querySelectorAll('[data-deact]').forEach(function (b) { b.onclick = function () { deactivate(user, b.getAttribute('data-deact')); }; });
-  }
+// Show or clear a field error. Returns true when the field is valid.
+function chk(id, valid, msg) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(id + "Err");
+  err.textContent = valid ? "" : msg;
+  input.setAttribute("aria-invalid", valid ? "false" : "true");
+  return valid;
+}
 
-  function startEdit(user, id) {
-    var i = Store.list('items', user.tenantId).find(function (x) { return x.id === id; });
-    if (!i) return;
-    editingId = id;
-    document.getElementById('itemFormTitle').textContent = 'Edit item';
-    document.getElementById('itemSave').textContent = 'Save changes';
-    document.getElementById('itemCancel').hidden = false;
-    document.getElementById('itemSku').value = i.sku;
-    document.getElementById('itemName').value = i.name;
-    document.getElementById('itemCategory').value = i.category;
-    document.getElementById('itemUnit').value = i.unit;
-    document.getElementById('itemCost').value = i.unitCost;
-    document.getElementById('itemPrice').value = i.sellingPrice;
-    document.getElementById('itemReorder').value = i.reorderLevel;
-    document.getElementById('itemName').focus();
-  }
-
-  function save(user) {
-    var v = {
-      sku: document.getElementById('itemSku').value.trim(),
-      name: document.getElementById('itemName').value.trim(),
-      category: document.getElementById('itemCategory').value.trim(),
-      unit: document.getElementById('itemUnit').value.trim(),
-      unitCost: Number(document.getElementById('itemCost').value),
-      sellingPrice: Number(document.getElementById('itemPrice').value || 0),
-      reorderLevel: Number(document.getElementById('itemReorder').value)
-    };
-    var ok = true;
-    function chk(id, cond, msg) { document.getElementById(id + 'Err').textContent = cond ? '' : msg; if (!cond) ok = false; }
-    chk('itemSku', v.sku, 'SKU is required.');
-    chk('itemName', v.name, 'Name is required.');
-    chk('itemUnit', v.unit, 'Unit is required.');
-    chk('itemCost', v.unitCost >= 0 && document.getElementById('itemCost').value !== '', 'Enter a cost of 0 or more.');
-    chk('itemReorder', v.reorderLevel >= 0 && document.getElementById('itemReorder').value !== '', 'Enter a reorder level of 0 or more.');
-    if (!ok) return;
-
-    if (editingId) {
-      Store.update('items', editingId, user.tenantId, v);
-      UI.toast('Item updated.', 'ok');
-    } else {
-      Store.add('items', Object.assign({ tenantId: user.tenantId, active: true }, v));
-      UI.toast('Item added.', 'ok');
+// Soft delete: mark inactive after the user confirms.
+function deactivate(id) {
+  const item = load().items.find((i) => i.id === id);
+  if (!item) return;
+  confirmBox({
+    title: "Deactivate item?",
+    text: `"${item.name}" will be hidden from new stock movements. Past history is kept.`,
+    okText: "Deactivate",
+    onOk: () => {
+      deactivate("items", id);
+      toast("Item deactivated.");
+      drawRows();
     }
-    render(document.getElementById('pageRoot'), user);
-  }
-
-  function deactivate(user, id) {
-    UI.confirm('Deactivate item?', 'The item stays in history but is hidden from new stock movements.').then(function (yes) {
-      if (!yes) return;
-      Store.deactivate('items', id, user.tenantId);
-      UI.toast('Item deactivated.', 'ok');
-      drawRows(user, document.getElementById('itemSearch').value);
-    });
-  }
-
-  return { render: render };
-})();
+  });
+}

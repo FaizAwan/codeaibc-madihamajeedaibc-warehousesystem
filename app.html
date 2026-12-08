@@ -1,50 +1,42 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StockFlow App</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App | StockWise</title>
+  <meta name="description" content="StockWise inventory application.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="app-body">
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand brand-small">StockFlow</div>
-      <nav aria-label="App" id="appNav">
-        <a href="#dashboard" data-page="dashboard">Dashboard</a>
-        <a href="#items" data-page="items" data-role="manager">Items</a>
-        <a href="#warehouses" data-page="warehouses" data-role="manager">Warehouses</a>
-        <a href="#suppliers" data-page="suppliers" data-role="manager">Suppliers</a>
-        <a href="#movements" data-page="movements">Stock in / out</a>
-        <a href="#alerts" data-page="alerts">Low-stock alerts <span class="badge" id="alertBadge">0</span></a>
+    <aside class="sidebar" id="sidebar" aria-label="Application">
+      <a class="brand" href="index.html">StockWise</a>
+      <nav id="appNav" aria-label="Main">
+        <a href="#dashboard">Dashboard</a>
+        <a href="#items">Items</a>
+        <a href="#warehouses">Warehouses</a>
+        <a href="#suppliers">Suppliers</a>
+        <a href="#movements">Stock movements</a>
+        <a href="#alerts">Low-stock alerts <span class="badge" id="alertBadge" hidden></span></a>
       </nav>
-      <button class="btn btn-ghost btn-block" id="logoutBtn">Logout</button>
     </aside>
-
-    <div class="app-main">
+    <div class="main">
       <header class="topbar">
-        <button class="menu-toggle" id="sidebarToggle" aria-expanded="false" aria-controls="sidebar" aria-label="Toggle menu">☰</button>
-        <span id="whoami" class="hint"></span>
+        <button class="btn btn-ghost btn-sm" id="sidebarToggle" aria-controls="sidebar" aria-expanded="false">Menu</button>
+        <h1 id="pageTitle">Dashboard</h1>
+        <div class="topbar-right">
+          <div id="whoami" class="whoami"></div>
+          <button class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button>
+        </div>
       </header>
-      <main id="pageRoot" class="page container"></main>
+      <main id="pageRoot" class="page"></main>
     </div>
   </div>
-
-  <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
-    <div class="modal-box">
-      <h2 id="confirmTitle">Are you sure?</h2>
-      <p id="confirmText"></p>
-      <div class="actions">
-        <button class="btn btn-ghost" id="confirmCancel">Cancel</button>
-        <button class="btn btn-danger" id="confirmOk">Confirm</button>
-      </div>
-    </div>
-  </div>
-
   <script src="js/store.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/stock.js"></script>
   <script src="js/pages/dashboard.js"></script>
   <script src="js/pages/items.js"></script>
   <script src="js/pages/warehouses.js"></script>

@@ -1,49 +1,61 @@
-// App router: shows the page for the hash, enforces the role menu, and handles logout.
-(function () {
-  var user = Auth.current();
-  if (!user) { window.location.href = 'login.html'; return; }
+// App shell: protects the page, shows the role badge, and routes between screens.
+document.addEventListener("DOMContentLoaded", () => {
+  const session = auth.current();
 
-  var root = document.getElementById('pageRoot');
-  var sidebar = document.getElementById('sidebar');
-  document.getElementById('whoami').textContent = user.businessName + ' · ' + user.ownerName + ' (' + user.role + ')';
+  // Protected page: no session means send them to login.
+  if (!session) {
+    window.location.replace("login.html");
+    return;
+  }
 
-  // Role check: Storekeepers do not see manager-only menu items
-  document.querySelectorAll('#appNav a[data-role="manager"]').forEach(function (a) {
-    if (user.role !== 'manager') a.hidden = true;
+  // Role badge: text label, so role is not conveyed by colour alone.
+  const whoami = document.getElementById("whoami");
+  if (whoami) {
+    const roleLabel = session.role === "admin" ? "Admin" : "User";
+    whoami.innerHTML = `
+      <span class="role-badge role-${session.role}">${roleLabel}</span>
+      <span class="who-name">${session.name}</span>`;
+  }
+
+  // Logout: clear session fully and return to login.
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    logout();
+    window.location.replace("login.html");
   });
 
-  var pages = {
-    dashboard: DashboardPage,
-    items: ItemsPage,
-    warehouses: WarehousesPage,
-    suppliers: SuppliersPage,
-    movements: MovementsPage,
-    alerts: AlertsPage
+  // Sidebar toggle for mobile.
+  const sidebar = document.getElementById("sidebar");
+  const sidebarToggle = document.getElementById("sidebarToggle");
+  sidebarToggle.addEventListener("click", () => {
+    const open = sidebar.classList.toggle("open");
+    sidebarToggle.setAttribute("aria-expanded", String(open));
+  });
+
+  // Routes: each page renders into #pageRoot.
+  const routes = {
+    dashboard: { title: "Dashboard", render: () => renderDashboard() },
+    items: { title: "Items", render: () => renderItems() },
+    warehouses: { title: "Warehouses", render: () => renderWarehouses() },
+    suppliers: { title: "Suppliers", render: () => renderSuppliers() },
+    movements: { title: "Stock movements", render: () => renderMovements() },
+    alerts: { title: "Low-stock alerts", render: () => renderAlerts() }
   };
 
   function route() {
-    var name = (location.hash || '#dashboard').slice(1);
-    if (!pages[name]) name = 'dashboard';
-    var allowed = !(user.role !== 'manager' && ['items', 'warehouses', 'suppliers'].indexOf(name) !== -1);
-    if (!allowed) { root.innerHTML = '<div class="empty">Your role cannot open this page.</div>'; return; }
-    document.querySelectorAll('#appNav a').forEach(function (a) {
-      a.classList.toggle('active', a.getAttribute('data-page') === name);
+    const name = (location.hash || "#dashboard").slice(1);
+    const page = routes[name] || routes.dashboard;
+    document.getElementById("pageTitle").textContent = page.title;
+    document.querySelectorAll("#appNav a").forEach((a) => {
+      const active = a.getAttribute("href") === "#" + name;
+      a.classList.toggle("active", active);
+      if (active) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
     });
-    pages[name].render(root, user);
-    sidebar.classList.remove('open');
-    document.getElementById('sidebarToggle').setAttribute('aria-expanded', 'false');
+    sidebar.classList.remove("open");
+    sidebarToggle.setAttribute("aria-expanded", "false");
+    page.render();
   }
 
-  window.addEventListener('hashchange', route);
+  window.addEventListener("hashchange", route);
   route();
-
-  document.getElementById('sidebarToggle').addEventListener('click', function () {
-    var open = sidebar.classList.toggle('open');
-    this.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-
-  document.getElementById('logoutBtn').addEventListener('click', function () {
-    Auth.logout();
-    window.location.href = 'index.html';
-  });
-})();
+});

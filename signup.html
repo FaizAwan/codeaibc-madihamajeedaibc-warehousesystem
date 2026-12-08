@@ -1,52 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign up – StockFlow</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign up | StockWise</title>
+  <meta name="description" content="Create a StockWise account to start tracking items, warehouses and stock.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="container nav-row">
-      <a href="index.html" class="brand">StockFlow</a>
-      <nav class="main-nav" aria-label="Main">
-        <a href="login.html" class="btn btn-ghost">Login</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container section narrow">
-    <h1>Create your business account</h1>
-    <p class="hint">You will be the Manager of your business. Storekeepers can be added later.</p>
-    <form id="signupForm" novalidate>
-      <div class="field">
-        <label for="bizName">Business name *</label>
-        <input id="bizName" type="text" required>
-        <p class="error" id="bizNameErr" role="alert"></p>
-      </div>
-      <div class="field">
-        <label for="ownerName">Owner name *</label>
-        <input id="ownerName" type="text" required>
-        <p class="error" id="ownerNameErr" role="alert"></p>
-      </div>
-      <div class="field">
-        <label for="email">Email *</label>
-        <input id="email" type="email" required>
-        <p class="error" id="emailErr" role="alert"></p>
-      </div>
-      <div class="field">
-        <label for="password">Password *</label>
-        <input id="password" type="password" required>
-        <p class="hint">At least 8 characters, with a letter and a number.</p>
-        <p class="error" id="passwordErr" role="alert"></p>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">Create account</button>
-      <p id="signupResult" class="result" role="status" aria-live="polite"></p>
-    </form>
-    <p>Already registered? <a href="login.html">Login</a></p>
+<body class="auth-body">
+  <main class="auth-wrap">
+    <a class="brand" href="index.html">StockWise</a>
+    <section class="card auth-card">
+      <h1>Create your account</h1>
+      <p class="hint">New accounts get the User role.</p>
+      <form id="signupForm" novalidate>
+        <div class="field">
+          <label for="bizName">Business name</label>
+          <input id="bizName" type="text" autocomplete="organization" required>
+          <p class="error" id="bizNameErr" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="ownerName">Your name</label>
+          <input id="ownerName" type="text" autocomplete="name" required>
+          <p class="error" id="ownerNameErr" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" required>
+          <p class="error" id="emailErr" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="new-password" required>
+          <p class="hint">8+ characters with a letter and a number.</p>
+          <p class="error" id="passwordErr" aria-live="polite"></p>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+      </form>
+      <p class="result" id="signupResult" aria-live="polite"></p>
+      <p class="auth-switch">Already have an account? <a href="login.html">Log in</a></p>
+    </section>
   </main>
+  <script src="js/store.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/signup.js"></script>
 </body>
