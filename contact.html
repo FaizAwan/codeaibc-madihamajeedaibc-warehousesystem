@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact StockFlow</title>
+  <meta name="description" content="Send a message to the StockFlow team about inventory and warehouse management.">
+  <link rel="canonical" href="contact.html">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand">StockFlow</a>
+      <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="mainNav" aria-label="Toggle menu">☰</button>
+      <nav id="mainNav" class="main-nav" aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="about.html">About</a>
+        <a href="features.html">Features</a>
+        <a href="services.html">Services</a>
+        <a href="contact.html" aria-current="page">Contact</a>
+        <a href="login.html" class="btn btn-ghost">Login</a>
+        <a href="signup.html" class="btn btn-primary">Sign up</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container section narrow">
+    <h1>Contact us</h1>
+    <form id="contactForm" novalidate>
+      <!-- Honeypot: hidden from people, bots often fill it -->
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <div class="field">
+        <label for="cName">Name *</label>
+        <input id="cName" name="name" type="text" required>
+        <p class="error" id="cNameErr" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="cEmail">Email *</label>
+        <input id="cEmail" name="email" type="email" required>
+        <p class="error" id="cEmailErr" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="cPhone">Phone (optional)</label>
+        <input id="cPhone" name="phone" type="tel">
+        <p class="error" id="cPhoneErr" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="cSubject">Subject *</label>
+        <input id="cSubject" name="subject" type="text" required>
+        <p class="error" id="cSubjectErr" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="cMessage">Message *</label>
+        <textarea id="cMessage" name="message" rows="5" required></textarea>
+        <p class="error" id="cMessageErr" role="alert"></p>
+      </div>
+      <button type="submit" class="btn btn-primary" id="contactBtn">Send message</button>
+      <p id="contactResult" class="result" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container"><p>&copy; StockFlow.</p></div>
+  </footer>
+  <script src="js/nav.js"></script>
+  <script src="js/contact.js"></script>
+</body>
+</html>

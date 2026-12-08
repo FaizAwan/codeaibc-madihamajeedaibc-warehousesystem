@@ -1,0 +1,1 @@
+// Placeholder removed: the badge is updated by alerts.js and app.js.

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login – StockFlow</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-row">
+      <a href="index.html" class="brand">StockFlow</a>
+      <nav class="main-nav" aria-label="Main">
+        <a href="signup.html" class="btn btn-primary">Sign up</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container section narrow">
+    <h1>Login</h1>
+    <p class="hint">Demo: create an account on the Sign up page first.</p>
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="loginEmail">Email *</label>
+        <input id="loginEmail" type="email" required>
+        <p class="error" id="loginEmailErr" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password *</label>
+        <input id="loginPassword" type="password" required>
+        <p class="error" id="loginPasswordErr" role="alert"></p>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Login</button>
+      <p id="loginResult" class="result" role="status" aria-live="polite"></p>
+    </form>
+    <p>No account? <a href="signup.html">Sign up</a></p>
+  </main>
+  <script src="js/auth.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>
